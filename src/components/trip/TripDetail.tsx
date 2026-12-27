@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { WEEKDAYS, addDays, formatNights, formatRange, weekday } from "./dates";
+import { BookingBadge, BookingFilter } from "./Booking";
 import { EntrySheet } from "./EntrySheet";
 import { newId, removeTrip, updateTrip, usePlaceLists, useTrips } from "./store";
 import { TripSheet } from "./TripSheet";
@@ -42,6 +43,7 @@ function Detail({ trip }: { trip: Trip }) {
   const [editingTrip, setEditingTrip] = useState(false);
   // place는 지도의 장소 리스트에서 고른 경우에만 있음
   const [editing, setEditing] = useState<{ day: number; entry?: Entry; place?: Place } | null>(null);
+  const [bookingOnly, setBookingOnly] = useState(false);
   const allLists = usePlaceLists();
   const { plan, dayCount, listIds } = trip;
 
@@ -59,6 +61,11 @@ function Detail({ trip }: { trip: Trip }) {
     () => (allLists ?? []).filter((l) => listIds?.includes(l.id)),
     [allLists, listIds],
   );
+
+  // 지금 지도에 있는 핀 중 예약이 필요한 수
+  const neededCount = [...groups.flatMap((g) => g.entries), ...shownLists.flatMap((l) => l.places)].filter(
+    (x) => x.booking === "needed",
+  ).length;
 
   function toggleList(id: string) {
     // 저장을 다시 시도해도 뒤집히지 않도록 켤지 끌지를 먼저 정함
@@ -85,6 +92,7 @@ function Detail({ trip }: { trip: Trip }) {
         <TripMap
           groups={groups}
           lists={shownLists}
+          bookingOnly={bookingOnly}
           onAddPlace={(place) => setEditing({ day: focus ?? 1, place })}
         />
       </div>
@@ -97,7 +105,7 @@ function Detail({ trip }: { trip: Trip }) {
           <NightsBadge>{formatNights(trip.dayCount)}</NightsBadge>
         </div>
 
-        <div role="group" aria-label="볼 날짜" className="mt-3 flex gap-2 overflow-x-auto px-5 pb-4">
+        <div role="group" aria-label="볼 날짜" className="mt-4 flex gap-2 overflow-x-auto px-5 pb-5">
           {[null, ...tripDays(trip)].map((d) => (
             <button
               key={d ?? "all"}
@@ -114,6 +122,9 @@ function Detail({ trip }: { trip: Trip }) {
         </div>
 
         <ListToggles lists={allLists ?? []} shown={shownLists} onToggle={toggleList} />
+        <div className="flex px-5 pb-6 empty:hidden">
+          <BookingFilter count={neededCount} on={bookingOnly} onChange={setBookingOnly} />
+        </div>
 
         {groups.map(({ day, entries }) => (
           <DaySection
@@ -179,7 +190,7 @@ function ListToggles({
   onToggle: (id: string) => void;
 }) {
   return (
-    <div className="border-t border-line pt-4 pb-4">
+    <div className="border-t border-line pt-5 pb-3">
       <h2 className="px-5 text-sm font-bold">지도에 표시할 장소 리스트</h2>
       {lists.length === 0 ? (
         <p className="px-5 text-sm text-muted">
@@ -189,7 +200,7 @@ function ListToggles({
           </Link>
         </p>
       ) : (
-        <div role="group" aria-label="지도에 표시할 장소 리스트" className="mt-2 flex gap-2 overflow-x-auto px-5">
+        <div role="group" aria-label="지도에 표시할 장소 리스트" className="mt-3 flex gap-2 overflow-x-auto px-5 pb-3">
           {lists.map((list) => {
             const on = shown.includes(list);
             return (
@@ -266,9 +277,12 @@ function DaySection({
                   onClick={() => onEdit(e)}
                   className="min-w-0 flex-1 rounded-lg border border-line px-4 py-3 text-left active:bg-wash"
                 >
-                  <span className="tabular block text-sm font-medium text-brand">
-                    {slotTime(e.start)} ~ {slotTime(e.start + e.span)}
-                    <span className="ml-2 font-normal text-muted">{formatDuration(e.span)}</span>
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="tabular text-sm font-medium text-brand">
+                      {slotTime(e.start)} ~ {slotTime(e.start + e.span)}
+                      <span className="ml-2 font-normal text-muted">{formatDuration(e.span)}</span>
+                    </span>
+                    <BookingBadge value={e.booking} />
                   </span>
                   <span className="mt-0.5 block truncate font-medium">{e.place.name}</span>
                   <span className="block truncate text-sm text-muted">

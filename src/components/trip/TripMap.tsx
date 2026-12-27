@@ -6,7 +6,16 @@ import L from "leaflet";
 import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
 import { useEffect, useRef } from "react";
 import { loadMapStyle } from "./mapStyle";
-import { dayColor, listColor, slotTime, type Entry, type Place, type PlaceList } from "./types";
+import {
+  BOOKING_LABEL,
+  dayColor,
+  listColor,
+  slotTime,
+  type Booking,
+  type Entry,
+  type Place,
+  type PlaceList,
+} from "./types";
 
 // 아무 일정도 없을 때 보여줄 곳: 도쿄
 const DEFAULT_CENTER: L.LatLngExpression = [35.6812, 139.7671];
@@ -44,6 +53,32 @@ function fit(map: L.Map, points: L.LatLng[], instant: boolean) {
   });
 }
 
+/** 이름이 같은 다른 지점이 나오지 않도록 주소도 함께 검색 */
+function searchLink(place: Place): HTMLElement {
+  const link = document.createElement("a");
+  link.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name} ${place.address}`)}`;
+  link.target = "_blank";
+  link.rel = "noreferrer";
+  link.className = "popup-search";
+  link.textContent = "구글 지도에서 검색";
+  return link;
+}
+
+/** 예약이 필요한 핀의 배지·팝업 문구·title. 필요 없거나 완료했으면 아무것도 붙지 않음 */
+const PIN_BADGE = '<i class="pin-badge">!</i>';
+
+function bookingNote(booking?: Booking): HTMLElement[] {
+  if (booking !== "needed") return [];
+  const note = document.createElement("div");
+  note.className = "popup-booking";
+  note.textContent = BOOKING_LABEL.needed;
+  return [note];
+}
+
+function pinTitle(title: string, booking?: Booking): string {
+  return booking === "needed" ? `${title} (${BOOKING_LABEL.needed})` : title;
+}
+
 /** 장소 이름은 외부 데이터이므로 HTML이 아닌 글자로만 넣음 */
 function listPopup(map: L.Map, list: PlaceList, place: Place, onAdd?: (place: Place) => void): HTMLElement {
   const root = document.createElement("div");
@@ -51,7 +86,7 @@ function listPopup(map: L.Map, list: PlaceList, place: Place, onAdd?: (place: Pl
   name.textContent = place.name;
   const from = document.createElement("div");
   from.textContent = list.name;
-  root.append(name, from);
+  root.append(name, from, ...bookingNote(place.booking));
   if (onAdd) {
     const button = document.createElement("button");
     button.type = "button";
@@ -63,6 +98,7 @@ function listPopup(map: L.Map, list: PlaceList, place: Place, onAdd?: (place: Pl
     });
     root.append(button);
   }
+  root.append(searchLink(place));
   return root;
 }
 
@@ -71,11 +107,14 @@ export type DayGroup = { day: number; entries: Entry[] };
 export default function TripMap({
   groups,
   lists,
+  bookingOnly,
   onAddPlace,
 }: {
   groups: DayGroup[];
   /** 일정과 함께 표시할 장소 리스트 */
   lists: PlaceList[];
+  /** 예약이 필요한 핀만 표시. 일정 번호가 바뀌지 않도록 groups를 거르지 않고 여기서 숨김 */
+  bookingOnly: boolean;
   /** 있으면 리스트 장소의 팝업에 '일정에 추가' 버튼이 나옴 */
   onAddPlace?: (place: Place) => void;
 }) {
@@ -84,8 +123,11 @@ export default function TripMap({
   const layerRef = useRef<L.LayerGroup | null>(null);
   const listLayerRef = useRef<L.LayerGroup | null>(null);
   const entryPointsRef = useRef<L.LatLng[]>([]);
+  const listPointsRef = useRef<L.LatLng[]>([]);
   /** 마지막으로 그린 리스트별 장소 수. null이면 지도를 막 만든 상태 */
   const drawnRef = useRef<Map<string, number> | null>(null);
+  /** 마지막으로 그린 bookingOnly. null이면 지도를 막 만든 상태 */
+  const drawnFilterRef = useRef<boolean | null>(null);
   const onAddPlaceRef = useRef(onAddPlace);
 
   useEffect(() => {
@@ -118,6 +160,7 @@ export default function TripMap({
       layerRef.current = null;
       listLayerRef.current = null;
       drawnRef.current = null;
+      drawnFilterRef.current = null;
     };
   }, []);
 
@@ -132,14 +175,16 @@ export default function TripMap({
     for (const { day, entries } of groups) {
       const color = dayColor(day);
       const points = entries.map((e) => L.latLng(e.place.lat, e.place.lon));
-      all.push(...points);
-      if (points.length > 1) {
+      if (!bookingOnly && points.length > 1) {
         L.polyline(points, { color, weight: 3, opacity: 0.7, dashArray: "7 7" }).addTo(layer);
       }
       entries.forEach((e, i) => {
+        const needed = e.booking === "needed";
+        if (bookingOnly && !needed) return;
+        all.push(points[i]);
         const icon = L.divIcon({
           className: "map-pin",
-          html: `<span style="background:${color}"><b>${i + 1}</b></span>`,
+          html: `<span style="background:${color}"><b>${i + 1}</b></span>${needed ? PIN_BADGE : ""}`,
           iconSize: [28, 28],
           iconAnchor: [14, 33],
           popupAnchor: [0, -32],
@@ -148,16 +193,24 @@ export default function TripMap({
         const popup = document.createElement("div");
         const name = document.createElement("strong");
         name.textContent = e.place.name;
-        popup.append(name, ` ${slotTime(e.start)}`);
-        L.marker(points[i], { icon, title: `${day}일차 ${i + 1}. ${e.place.name}` })
+        popup.append(name, ` ${slotTime(e.start)}`, ...bookingNote(e.booking), searchLink(e.place));
+        L.marker(points[i], {
+          icon,
+          title: pinTitle(`${day}일차 ${i + 1}. ${e.place.name}`, e.booking),
+          zIndexOffset: needed ? 500 : 0,
+        })
           .bindPopup(popup, { closeButton: false })
           .addTo(layer);
       });
     }
 
     entryPointsRef.current = all;
-    fit(map, all, drawnRef.current === null);
-  }, [groups]);
+    // 필터를 켜고 끌 때는 아래 리스트 effect가 리스트 핀까지 한 번에 맞춤
+    const filterChanged = drawnFilterRef.current !== null && drawnFilterRef.current !== bookingOnly;
+    // 필터가 켜져 있으면 남는 일정 핀이 적어 한 곳만 확대되므로 리스트 핀도 함께 맞춤
+    const shown = bookingOnly ? [...all, ...listPointsRef.current] : all;
+    if (!filterChanged) fit(map, shown, drawnRef.current === null);
+  }, [groups, bookingOnly]);
 
   // 장소 리스트 핀. 위의 일정 effect 다음에 실행되어야 함
   useEffect(() => {
@@ -169,27 +222,36 @@ export default function TripMap({
 
     for (const list of lists) {
       for (const place of list.places) {
+        const needed = place.booking === "needed";
+        if (bookingOnly && !needed) continue;
         const point = L.latLng(place.lat, place.lon);
         points.push(point);
         const icon = L.divIcon({
           className: "list-pin",
-          html: `<span style="background:${listColor(list)}"></span>`,
+          html: `<span style="background:${listColor(list)}"></span>${needed ? PIN_BADGE : ""}`,
           iconSize: [28, 28],
           popupAnchor: [0, -8],
         });
         // 일정 핀이 항상 위에 오도록 뒤로 보냄
-        L.marker(point, { icon, title: `${list.name}: ${place.name}`, zIndexOffset: -1000 })
+        L.marker(point, {
+          icon,
+          title: pinTitle(`${list.name}: ${place.name}`, place.booking),
+          zIndexOffset: needed ? -500 : -1000,
+        })
           .bindPopup(() => listPopup(map, list, place, onAddPlaceRef.current), { closeButton: false })
           .addTo(layer);
       }
     }
 
-    // 리스트를 켜거나 장소를 넣었을 때만 지도를 맞추고, 끄거나 뺄 때는 그대로 둠
+    listPointsRef.current = points;
+    // 리스트를 켜거나 장소를 넣었을 때, 필터를 바꿨을 때만 지도를 맞추고, 끄거나 뺄 때는 그대로 둠
     const drawn = drawnRef.current;
     const grew = lists.some((l) => l.places.length > (drawn?.get(l.id) ?? 0));
-    if (grew) fit(map, [...entryPointsRef.current, ...points], drawn === null);
+    const filterChanged = drawnFilterRef.current !== null && drawnFilterRef.current !== bookingOnly;
+    if (grew || filterChanged) fit(map, [...entryPointsRef.current, ...points], drawn === null);
     drawnRef.current = new Map(lists.map((l) => [l.id, l.places.length]));
-  }, [lists]);
+    drawnFilterRef.current = bookingOnly;
+  }, [lists, bookingOnly]);
 
   return <div ref={containerRef} className="size-full" aria-label="여행 동선 지도" role="region" />;
 }

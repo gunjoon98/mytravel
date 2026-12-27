@@ -1,3 +1,6 @@
+export const BOOKING_LABEL = { needed: "예약 필요", done: "예약 완료" } as const;
+export type Booking = keyof typeof BOOKING_LABEL;
+
 export type Place = {
   id: string;
   name: string;
@@ -5,6 +8,8 @@ export type Place = {
   category: string;
   lat: number;
   lon: number;
+  /** 장소 리스트에서만 씀. 일정의 예약 상태는 Entry.booking */
+  booking?: Booking;
 };
 
 export type Entry = {
@@ -16,6 +21,8 @@ export type Entry = {
   place: Place;
   /** 비어 있으면 저장하지 않음 */
   memo?: string;
+  /** 예약이 필요 없으면 저장하지 않음 */
+  booking?: Booking;
 };
 
 export type Trip = {

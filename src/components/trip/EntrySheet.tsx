@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BookingField } from "./Booking";
 import { PlaceNameField } from "./PlaceNameField";
 import { PlaceSearch } from "./PlaceSearch";
 import { SLOT_COUNT, formatDuration, isOccupied, maxSpanFrom, slotTime, type Entry, type Place } from "./types";
@@ -9,7 +10,7 @@ import { Sheet, primaryButton } from "./ui";
 const DEFAULT_START = 8; // 10:00
 const DEFAULT_SPAN = 2; // 1시간
 
-/** 장소 추가(검색 → 시간) 또는 기존 일정의 이름·시간·메모 수정 */
+/** 장소 추가(검색 → 시간) 또는 기존 일정의 이름·시간·예약·메모 수정 */
 export function EntrySheet({
   day,
   others,
@@ -39,6 +40,7 @@ export function EntrySheet({
   const start = picked !== null && free.includes(picked) ? picked : suggested;
   const [wanted, setWanted] = useState(entry?.span ?? DEFAULT_SPAN);
   const [memo, setMemo] = useState(entry?.memo ?? "");
+  const [booking, setBooking] = useState(entry ? entry.booking : fromList?.place.booking);
   const max = maxSpanFrom(others, start);
   const span = Math.min(wanted, max);
 
@@ -91,7 +93,16 @@ export function EntrySheet({
           <button
             type="button"
             disabled={full}
-            onClick={() => onSave({ place: { ...place, name: name.trim() || place.name }, start, span, memo: memo.trim() || undefined })}
+            onClick={() =>
+              onSave({
+                // 리스트의 예약 상태는 일정 쪽으로 옮겨 담음
+                place: { ...place, name: name.trim() || place.name, booking: undefined },
+                start,
+                span,
+                memo: memo.trim() || undefined,
+                booking,
+              })
+            }
             className={primaryButton}
           >
             {entry ? "저장" : `${day}일차에 추가`}
@@ -141,6 +152,7 @@ export function EntrySheet({
               </select>
             </label>
           </div>
+          <BookingField value={booking} onChange={setBooking} />
           <label htmlFor="entry-memo" className="mt-6 block text-sm font-medium">
             메모 <span className="font-normal text-muted">(선택)</span>
           </label>

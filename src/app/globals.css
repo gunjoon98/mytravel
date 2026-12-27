@@ -85,6 +85,36 @@ html:has(dialog[open]) {
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
 }
 
+/* 예약이 필요한 핀: 오른쪽 위 느낌표. 1일차 핀도 빨강이라 흰 테두리로 구분 */
+.pin-badge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: var(--color-danger);
+  color: #ffffff;
+  font: 700 10px/1 var(--font-sans);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.map-pin .pin-badge {
+  top: -6px;
+  right: -7px;
+}
+
+.list-pin .pin-badge {
+  top: -2px;
+  right: -2px;
+}
+
+.popup-booking {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
 .popup-add {
   display: block;
   width: 100%;
@@ -95,6 +125,20 @@ html:has(dialog[open]) {
   background: var(--color-brand);
   color: #ffffff;
   font-weight: 500;
+}
+
+/* Leaflet의 링크 색보다 우선하도록 .leaflet-container를 붙임 */
+.leaflet-container .popup-search {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  color: var(--color-brand);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .leaflet-container {
