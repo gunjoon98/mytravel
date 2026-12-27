@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import type { Place } from "@/components/trip/types";
 import { createClient } from "@/lib/supabase/server";
+import { findAddress, parseAddress } from "./address";
 import { toJapanese } from "./terms";
 
 // 무료 장소 검색: OpenStreetMap Nominatim (키 불필요)
@@ -99,6 +100,18 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "검색어를 두 글자 이상 입력하세요." }, { status: 400 });
   }
 
+  const address = parseAddress(q);
+  let addressFailed = false;
+  if (address) {
+    const places = await findAddress(address).catch(() => {
+      addressFailed = true;
+      return [];
+    });
+    if (places.length > 0) {
+      return Response.json({ places }, { headers: { "Cache-Control": "private, max-age=86400" } });
+    }
+  }
+
   const rewrite = toJapanese(q);
   if (rewrite.kind === "needsArea") {
     return Response.json(
@@ -115,6 +128,8 @@ export async function GET(request: NextRequest) {
       await new Promise((resolve) => setTimeout(resolve, 1100));
       raw = await lookup(rewrite.query);
     }
+    // 주소 서버 장애를 "결과 없음"으로 보여주지 않음
+    if (raw.length === 0 && addressFailed) throw new Error("address lookup failed");
   } catch {
     return Response.json(
       { error: "장소 검색 서버에 연결하지 못했습니다. 잠시 후 다시 검색하세요." },

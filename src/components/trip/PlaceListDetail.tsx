@@ -4,11 +4,12 @@ import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { PlaceListSheet } from "./PlaceListSheet";
+import { PlaceNameSheet } from "./PlaceNameSheet";
 import { PlaceSearch } from "./PlaceSearch";
 import { removePlaceList, updatePlaceList, usePlaceLists } from "./store";
 import type { DayGroup } from "./TripMap";
 import type { Place, PlaceList } from "./types";
-import { DetailHeader, IconButton, NotFound, Sheet, primaryButton, stroke } from "./ui";
+import { DetailHeader, IconButton, NotFound, PencilIcon, Sheet, primaryButton, stroke } from "./ui";
 
 // Leaflet은 불러올 때 window를 읽으므로 브라우저에서만 렌더
 const TripMap = dynamic(() => import("./TripMap"), { ssr: false });
@@ -30,6 +31,7 @@ function Detail({ list }: { list: PlaceList }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState<Place | null>(null);
   const shown = useMemo(() => [list], [list]);
   const addedIds = useMemo(() => new Set(list.places.map((p) => p.id)), [list.places]);
 
@@ -63,6 +65,9 @@ function Detail({ list }: { list: PlaceList }) {
                     {p.category} · {p.address}
                   </p>
                 </div>
+                <IconButton label={`${p.name} 이름 수정`} onClick={() => setRenaming(p)}>
+                  <PencilIcon className="text-muted" />
+                </IconButton>
                 <IconButton
                   label={`${p.name} 삭제`}
                   onClick={() =>
@@ -98,6 +103,20 @@ function Detail({ list }: { list: PlaceList }) {
         >
           <PlaceSearch onPick={add} addedIds={addedIds} />
         </Sheet>
+      )}
+
+      {renaming && (
+        <PlaceNameSheet
+          place={renaming}
+          onSave={(name) => {
+            updatePlaceList(list.id, (l) => ({
+              ...l,
+              places: l.places.map((p) => (p.id === renaming.id ? { ...p, name } : p)),
+            }));
+            setRenaming(null);
+          }}
+          onClose={() => setRenaming(null)}
+        />
       )}
 
       {editing && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PlaceNameField } from "./PlaceNameField";
 import { PlaceSearch } from "./PlaceSearch";
 import { SLOT_COUNT, formatDuration, isOccupied, maxSpanFrom, slotTime, type Entry, type Place } from "./types";
 import { Sheet, primaryButton } from "./ui";
@@ -8,7 +9,7 @@ import { Sheet, primaryButton } from "./ui";
 const DEFAULT_START = 8; // 10:00
 const DEFAULT_SPAN = 2; // 1시간
 
-/** 장소 추가(검색 → 시간) 또는 기존 일정의 시간 수정 */
+/** 장소 추가(검색 → 시간) 또는 기존 일정의 이름·시간·메모 수정 */
 export function EntrySheet({
   day,
   others,
@@ -24,18 +25,20 @@ export function EntrySheet({
   entry?: Entry;
   /** 지도의 장소 리스트에서 고른 경우: 검색 대신 일차를 고름 */
   fromList?: { place: Place; days: number[]; onDayChange: (day: number) => void };
-  onSave: (value: { place: Place; start: number; span: number }) => void;
+  onSave: (value: Omit<Entry, "id">) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
   const free = Array.from({ length: SLOT_COUNT }, (_, i) => i).filter((i) => !isOccupied(others, i));
   const [place, setPlace] = useState<Place | null>(entry?.place ?? fromList?.place ?? null);
   const [picked, setPicked] = useState<number | null>(entry?.start ?? null);
+  const [name, setName] = useState(place?.name ?? "");
   // 고른 시간이 없거나 바꾼 일차에서 이미 차 있으면, 마지막 일정이 끝나는 시간부터 이어서 제안
   const after = others.length ? Math.max(...others.map((e) => e.start + e.span)) : DEFAULT_START;
   const suggested = free.includes(after) ? after : (free[0] ?? 0);
   const start = picked !== null && free.includes(picked) ? picked : suggested;
   const [wanted, setWanted] = useState(entry?.span ?? DEFAULT_SPAN);
+  const [memo, setMemo] = useState(entry?.memo ?? "");
   const max = maxSpanFrom(others, start);
   const span = Math.min(wanted, max);
 
@@ -57,7 +60,12 @@ export function EntrySheet({
   if (!place) {
     return (
       <Sheet title={`${day}일차 장소 추가`} onClose={onClose}>
-        <PlaceSearch onPick={setPlace} />
+        <PlaceSearch
+          onPick={(picked) => {
+            setPlace(picked);
+            setName(picked.name);
+          }}
+        />
       </Sheet>
     );
   }
@@ -66,7 +74,7 @@ export function EntrySheet({
 
   return (
     <Sheet
-      title={entry ? "일정 수정" : fromList ? "일정에 추가" : "시간 선택"}
+      title={entry ? "일정 수정" : fromList ? "일정에 추가" : "이름과 시간"}
       onClose={onClose}
       onBack={entry || fromList ? undefined : () => setPlace(null)}
       footer={
@@ -83,7 +91,7 @@ export function EntrySheet({
           <button
             type="button"
             disabled={full}
-            onClick={() => onSave({ place, start, span })}
+            onClick={() => onSave({ place: { ...place, name: name.trim() || place.name }, start, span, memo: memo.trim() || undefined })}
             className={primaryButton}
           >
             {entry ? "저장" : `${day}일차에 추가`}
@@ -91,8 +99,8 @@ export function EntrySheet({
         </div>
       }
     >
-      <p className="text-lg font-bold">{place.name}</p>
-      <p className="mt-1 text-sm text-muted">
+      <PlaceNameField value={name} original={place.name} onChange={setName} />
+      <p className="mt-2 text-sm text-muted">
         {place.category} · {place.address}
       </p>
       {fromList && (
@@ -110,28 +118,42 @@ export function EntrySheet({
       {full ? (
         fullNotice
       ) : (
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <label className="text-sm font-medium">
-            시작
-            <select value={start} onChange={(e) => setPicked(Number(e.target.value))} className={select}>
-              {free.map((i) => (
-                <option key={i} value={i}>
-                  {slotTime(i)}
-                </option>
-              ))}
-            </select>
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <label className="text-sm font-medium">
+              시작
+              <select value={start} onChange={(e) => setPicked(Number(e.target.value))} className={select}>
+                {free.map((i) => (
+                  <option key={i} value={i}>
+                    {slotTime(i)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-medium">
+              종료
+              <select value={span} onChange={(e) => setWanted(Number(e.target.value))} className={select}>
+                {Array.from({ length: max }, (_, i) => i + 1).map((s) => (
+                  <option key={s} value={s}>
+                    {slotTime(start + s)} ({formatDuration(s)})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label htmlFor="entry-memo" className="mt-6 block text-sm font-medium">
+            메모 <span className="font-normal text-muted">(선택)</span>
           </label>
-          <label className="text-sm font-medium">
-            종료
-            <select value={span} onChange={(e) => setWanted(Number(e.target.value))} className={select}>
-              {Array.from({ length: max }, (_, i) => i + 1).map((s) => (
-                <option key={s} value={s}>
-                  {slotTime(start + s)} ({formatDuration(s)})
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+          <textarea
+            id="entry-memo"
+            value={memo}
+            maxLength={500}
+            rows={3}
+            onChange={(e) => setMemo(e.target.value)}
+            placeholder="예약 번호, 먹을 메뉴, 준비물"
+            className="mt-2 block w-full resize-none rounded-lg border border-line px-4 py-3 outline-none placeholder:text-muted focus:border-brand"
+          />
+        </>
       )}
     </Sheet>
   );

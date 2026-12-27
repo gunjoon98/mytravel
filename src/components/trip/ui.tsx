@@ -107,6 +107,14 @@ export function ChevronIcon({ className = "" }: { className?: string }) {
   );
 }
 
+export function PencilIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`size-5 ${className}`} {...stroke}>
+      <path d="M4 20l1-4L16.500 4.500a2 2 0 013 3L8 19l-4 1zM14.500 6.500l3 3" />
+    </svg>
+  );
+}
+
 /** 상세 화면의 머리줄: 뒤로, 제목, 수정 */
 export function DetailHeader({ title, editLabel, onEdit }: { title: string; editLabel: string; onEdit: () => void }) {
   return (
@@ -116,9 +124,7 @@ export function DetailHeader({ title, editLabel, onEdit }: { title: string; edit
       </Link>
       <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
       <IconButton label={editLabel} onClick={onEdit}>
-        <svg viewBox="0 0 24 24" className="size-5" {...stroke}>
-          <path d="M4 20l1-4L16.500 4.500a2 2 0 013 3L8 19l-4 1zM14.500 6.500l3 3" />
-        </svg>
+        <PencilIcon />
       </IconButton>
     </header>
   );

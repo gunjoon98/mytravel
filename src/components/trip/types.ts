@@ -14,6 +14,8 @@ export type Entry = {
   /** 30분 단위 길이 */
   span: number;
   place: Place;
+  /** 비어 있으면 저장하지 않음 */
+  memo?: string;
 };
 
 export type Trip = {

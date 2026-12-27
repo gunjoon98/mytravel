@@ -48,11 +48,11 @@ export function PlaceSearch({
       <form onSubmit={search} className="flex gap-2">
         <input
           type="search"
-          aria-label="장소 이름"
+          aria-label="장소 이름 또는 주소"
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="센소지, 아사쿠사 라멘"
+          placeholder="장소 이름 또는 주소"
           enterKeyHint="search"
           className="h-12 min-w-0 flex-1 rounded-lg border border-line px-4 outline-none placeholder:text-muted focus:border-brand"
         />
@@ -67,7 +67,10 @@ export function PlaceSearch({
 
       <div aria-live="polite" className="mt-3 flex-1">
         {status.kind === "idle" && (
-          <p className="py-3 text-sm text-muted">장소 이름이나 &lsquo;아사쿠사 라멘&rsquo;처럼 지역과 음식을 함께 검색하세요.</p>
+          <p className="py-3 text-sm leading-relaxed text-muted">
+            장소 이름이나 &lsquo;아사쿠사 라멘&rsquo;처럼 지역과 음식을 함께 검색하세요. 구글 지도에서 복사한 일본 주소를
+            붙여넣어도 됩니다.
+          </p>
         )}
         {status.kind === "error" && (
           <p role="alert" className="py-3 text-sm font-medium text-danger">
@@ -114,25 +117,34 @@ export function PlaceSearch({
         >
           OpenStreetMap
         </a>{" "}
-        기여자
+        기여자, 주소{" "}
+        <a
+          href="https://maps.gsi.go.jp/"
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-2"
+        >
+          일본 국토지리원
+        </a>
       </p>
     </div>
   );
 }
 
-/** 무료 지도 데이터에는 한국어 가게 이름이 드물어, 현지 이름을 찾는 길을 알려줌 */
+/** 무료 지도 데이터에는 한국어 가게 이름이 드물어, 주소나 현지 이름을 찾는 길을 알려줌 */
 function NameHelp({ query }: { query: string }) {
   return (
     <div className="mt-3 rounded-lg bg-wash px-4 py-3 text-sm leading-relaxed text-body">
       <p className="font-medium text-ink">찾는 곳이 없나요?</p>
-      <p>가게는 일본어나 영어 이름으로 검색해 보세요. 예: 조우몬 → jomon roppongi</p>
+      <p>구글 지도에서 주소를 복사해 우편번호(〒)까지 붙여넣어 보세요. 이름은 나중에 바꿀 수 있어요.</p>
+      <p className="mt-1">가게는 일본어나 영어 이름으로 검색해 보세요. 예: 조우몬 → jomon roppongi</p>
       <a
         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`}
         target="_blank"
         rel="noreferrer"
         className="mt-1 inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4"
       >
-        구글 지도에서 이름 확인
+        구글 지도에서 찾기
       </a>
     </div>
   );

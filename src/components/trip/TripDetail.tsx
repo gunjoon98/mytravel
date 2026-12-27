@@ -274,6 +274,11 @@ function DaySection({
                   <span className="block truncate text-sm text-muted">
                     {e.place.category} · {e.place.address}
                   </span>
+                  {e.memo && (
+                    <span className="mt-2 block border-t border-line pt-2 text-sm break-words whitespace-pre-wrap text-body">
+                      {e.memo}
+                    </span>
+                  )}
                 </button>
               </li>
             );
