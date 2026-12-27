@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PlaceListDetail } from "@/components/trip/PlaceListDetail";
 
 export const metadata: Metadata = {
-  title: "장소 리스트 | myTrable",
+  title: "장소 리스트 | myTravel",
 };
 
 export default function PlaceListPage() {

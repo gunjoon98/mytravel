@@ -4,7 +4,7 @@ import { SyncBanner } from "@/components/trip/SyncBanner";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "myTrable",
+  title: "myTravel",
   description: "나의 일본여행",
 };
 

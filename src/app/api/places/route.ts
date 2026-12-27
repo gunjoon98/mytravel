@@ -8,7 +8,7 @@ import { toJapanese } from "./terms";
 // 이용 정책: 초당 1회 이하, 자동완성 금지, 앱 식별 User-Agent 필수
 // https://operations.osmfoundation.org/policies/nominatim/
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
-const USER_AGENT = "myTrable/0.1 (personal Japan trip planner)";
+const USER_AGENT = "myTravel/0.1 (personal Japan trip planner)";
 
 const CATEGORY_KO: Record<string, string> = {
   restaurant: "음식점",

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { TripDetail } from "@/components/trip/TripDetail";
 
 export const metadata: Metadata = {
-  title: "여행 일정 | myTrable",
+  title: "여행 일정 | myTravel",
 };
 
 export default function TripPage() {
